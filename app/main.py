@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import os
+import io
+import zipfile
 from pathlib import Path
 from urllib.parse import quote
 
@@ -139,7 +142,7 @@ async def api_login(request: Request) -> Response:
     if same_origin_error:
         return same_origin_error
 
-    rate_limit_error = _apply_rate_limit(request, "auth-login", 10, 15 * 60)
+    rate_limit_error = _apply_rate_limit(request, "auth-login", 50, 15 * 60)
     if rate_limit_error:
         return rate_limit_error
 
@@ -180,7 +183,7 @@ async def _generate_resume_response(request: Request, prompt_kind: str) -> Respo
     if same_origin_error:
         return same_origin_error
 
-    rate_limit_error = _apply_rate_limit(request, f"resume-generate-{prompt_kind}", 6, 15 * 60)
+    rate_limit_error = _apply_rate_limit(request, f"resume-generate-{prompt_kind}", 100, 15 * 60)
     if rate_limit_error:
         return rate_limit_error
 
@@ -235,7 +238,7 @@ async def api_parse_resume(request: Request, resume: UploadFile | None = File(de
     if same_origin_error:
         return same_origin_error
 
-    rate_limit_error = _apply_rate_limit(request, "resume-parse", 4, 15 * 60)
+    rate_limit_error = _apply_rate_limit(request, "resume-parse", 50, 15 * 60)
     if rate_limit_error:
         return rate_limit_error
 
@@ -256,3 +259,55 @@ async def api_parse_resume(request: Request, resume: UploadFile | None = File(de
         return _json_error(str(error), 400)
     except Exception as error:
         return _json_error(str(error), 500)
+
+
+@app.post("/api/batch-generate")
+async def api_batch_generate(request: Request) -> Response:
+    same_origin_error = _require_same_origin(request)
+    if same_origin_error:
+        return same_origin_error
+
+    rate_limit_error = _apply_rate_limit(request, "batch-generate", 500, 60 * 60)  # Generous limit for batch operations
+    if rate_limit_error:
+        return rate_limit_error
+
+    try:
+        payload = await _read_json_payload(request)
+    except ValueError as error:
+        return PlainTextResponse(str(error), status_code=400)
+
+    if not isinstance(payload, list) or len(payload) == 0:
+        return PlainTextResponse("Payload must be a non-empty list of resume requests", status_code=400)
+    
+    if len(payload) > 100:
+        return PlainTextResponse("Too many requests in batch (max 100)", status_code=400)
+
+    tasks = []
+    for item in payload:
+        if not isinstance(item, dict):
+            return PlainTextResponse("Each item must be a dict", status_code=400)
+        profile = str(item.get("profile", "")).strip()
+        job_description = str(item.get("jd", "")).strip()
+        template_name = str(item.get("template", "Resume")).strip() or "Resume"
+        job_title = str(item.get("jobTitle", "")).strip()
+        company_name = str(item.get("companyName", "")).strip()
+        prompt_kind = str(item.get("promptKind", "general")).strip()
+
+        if not profile or not job_description or not job_title or not company_name:
+            return PlainTextResponse("Each request must have profile, jd, jobTitle, companyName", status_code=400)
+
+        tasks.append(tailor_resume(profile, job_description, template_name, job_title, company_name, prompt_kind))
+
+    try:
+        results = await asyncio.gather(*tasks)
+    except Exception as error:
+        return PlainTextResponse(f"Batch generation failed: {error}", status_code=500)
+
+    # Create a zip file with all PDFs
+    zip_buffer = io.BytesIO()
+    with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+        for i, (pdf_bytes, filename) in enumerate(results):
+            zip_file.writestr(filename, pdf_bytes)
+
+    zip_buffer.seek(0)
+    return Response(content=zip_buffer.getvalue(), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="resumes.zip"'})

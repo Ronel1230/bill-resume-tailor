@@ -7,7 +7,8 @@
 3. Create and activate a virtual environment
 4. Run `pip install -r requirements.txt`
 5. Run `python -m playwright install chromium`
-6. Run `python -m uvicorn main:app`
+6. Run `python -m uvicorn main:app --workers 4` (increase workers for larger batch operations)
+7. For batch generation in one terminal: `python batch_generate.py --config batch_config.json`
 7. Open `http://127.0.0.1:8000`
 
 On Windows, do not use `--reload` with this app. Playwright needs a subprocess-capable event loop to launch Chromium for PDF generation, and `uvicorn --reload` switches to a loop mode that breaks that.
@@ -16,7 +17,7 @@ On Windows, do not use `--reload` with this app. Playwright needs a subprocess-c
 
 1. Install the dependencies from `requirements.txt`
 2. Install Chromium with `python -m playwright install chromium`
-3. Run `python -m uvicorn main:app --host 0.0.0.0 --port 8000`
+3. Run `python -m uvicorn main:app --host 0.0.0.0 --port 8000 --workers 8` (adjust workers based on system capacity)
 
 ## Vercel environment variables
 
@@ -27,7 +28,17 @@ Set these in the Vercel project settings:
 - `APP_PASSWORD`
 - `SESSION_SECRET`
 
-`APP_PASSWORD` protects the whole site behind a login screen. `SESSION_SECRET` signs the session cookie.
+## Batch Resume Generation
+
+To generate multiple resumes concurrently in one terminal:
+
+1. Edit `batch_config.json` with your resume requests (unlimited number).
+2. Run `python batch_generate.py --config batch_config.json`
+3. PDFs will be saved in the `generated_resumes/` directory.
+
+Each request in the config should include: profile, jd (job description), template, jobTitle, companyName, promptKind.
+
+The batch generator processes all resumes concurrently, allowing you to generate as many resumes as needed in a single command.
 
 ## Vercel deploy notes
 

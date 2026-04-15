@@ -1,0 +1,34 @@
+[
+  {
+    "profile": "Alexander Fedorov",
+    "jd": "We are looking for a senior software engineer with experience in Python, FastAPI, and machine learning. The role involves developing scalable web applications and integrating AI models.",
+    "template": "Resume",
+    "jobTitle": "Senior Software Engineer",
+    "companyName": "Tech Corp",
+    "promptKind": "general"
+  },
+  {
+    "profile": "Hiroshi Iwasaki",
+    "jd": "Data scientist role focusing on machine learning, Python, and big data. Experience with TensorFlow and cloud platforms required.",
+    "template": "Resume",
+    "jobTitle": "Data Scientist",
+    "companyName": "Data Inc",
+    "promptKind": "general"
+  },
+  {
+    "profile": "Krzysztof Bonk",
+    "jd": "Full-stack developer with Node.js, React, and PostgreSQL expertise. Build modern web applications with scalability and performance.",
+    "template": "Resume",
+    "jobTitle": "Full-Stack Developer",
+    "companyName": "Web Solutions Inc",
+    "promptKind": "general"
+  },
+  {
+    "profile": "Maciej Latocha",
+    "jd": "Mobile app developer for iOS and Android. Swift, Kotlin, and cross-platform frameworks experience needed.",
+    "template": "Resume",
+    "jobTitle": "Mobile Developer",
+    "companyName": "Mobile First Corp",
+    "promptKind": "general"
+  }
+]

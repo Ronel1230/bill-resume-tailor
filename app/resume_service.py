@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from openai import AsyncOpenAI
+import openai
 from playwright.async_api import async_playwright
 from pybars import Compiler
 from pypdf import PdfReader
@@ -31,7 +32,7 @@ def get_openai_client() -> AsyncOpenAI:
 
 
 def get_openai_model() -> str:
-    return os.getenv("OPENAI_MODEL", "gpt-5-mini").strip() or "gpt-5-mini"
+    return os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
 
 
 @lru_cache(maxsize=2)
@@ -156,7 +157,7 @@ def build_base_resume(profile_data: dict[str, Any]) -> str:
     )
 
 
-async def call_openai(prompt_or_messages: str | list[dict[str, str]], max_tokens: int = 8000, retries: int = 2, timeout_seconds: int = 180) -> Any:
+async def call_openai(prompt_or_messages: str | list[dict[str, str]], max_tokens: int = 8000, retries: int = 5, timeout_seconds: int = 180) -> Any:
     client = get_openai_client()
     model = get_openai_model()
 
@@ -182,6 +183,14 @@ async def call_openai(prompt_or_messages: str | list[dict[str, str]], max_tokens
                 ),
                 timeout=timeout_seconds,
             )
+        except openai.RateLimitError:
+            if retries > 0:
+                # Exponential backoff for rate limiting: 1, 2, 4, 8, 16 seconds
+                backoff = 2 ** (6 - retries)
+                await asyncio.sleep(backoff)
+                continue
+            else:
+                raise
         except Exception:
             retries -= 1
             if retries == 0:
